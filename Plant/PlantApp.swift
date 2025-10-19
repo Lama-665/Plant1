@@ -1,0 +1,17 @@
+//
+//  PlantApp.swift
+//  Plant
+//
+//  Created by Lama Alsuhabani on 27/04/1447 AH.
+//
+
+import SwiftUI
+
+@main
+struct PlantApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
