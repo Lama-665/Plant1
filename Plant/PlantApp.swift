@@ -1,22 +1,18 @@
-//// PlantApp.swift
-// Plant
-//
-// Created by Lama Alsuhabani on 27/04/1447 AH.
-// PlantApp.swift
-// Plant
-//
-// Created by Lama Alsuhabani on 27/04/1447 AH.
 import SwiftUI
 import Foundation
 import UIKit
 import UserNotifications
 
+// MARK: - 0. Extensions & Colors (Required Definitions)
 
 
 extension View {
-    // Placeholder for the custom modifier used in SetReminderView
+    // 💡 توحيد الـ Modifiers الوهمية (Placeholders)
     func glassEffect() -> some View {
-        self // Placeholder, assuming it's a visual effect not critical to the logic
+        self
+    }
+    func glassEffect(_ color: Color) -> some View {
+        self
     }
 }
 
@@ -29,7 +25,7 @@ struct Plant: Identifiable, Codable {
     var room: String
     var light: String
     var waterAmount: String
-    var wateringDays: String // e.g., "Every day", "Once a week"
+    var wateringDays: String
     var isChecked: Bool = false
 
     enum CodingKeys: String, CodingKey {
@@ -40,6 +36,7 @@ struct Plant: Identifiable, Codable {
 class MyPlantsViewModel: ObservableObject {
     @Published var plants: [Plant] = [] {
         didSet {
+            // حفظ البيانات
             if let encoded = try? JSONEncoder().encode(plants) {
                 UserDefaults.standard.set(encoded, forKey: "plantsData")
             }
@@ -47,9 +44,13 @@ class MyPlantsViewModel: ObservableObject {
     }
 
     init() {
+        // تحميل البيانات المحفوظة
         if let savedPlants = UserDefaults.standard.data(forKey: "plantsData") {
             if let decodedPlants = try? JSONDecoder().decode([Plant].self, from: savedPlants) {
                 self.plants = decodedPlants
+                for plant in self.plants {
+                    scheduleNotification(for: plant)
+                }
                 return
             }
         }
@@ -68,7 +69,6 @@ class MyPlantsViewModel: ObservableObject {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let newPlant = Plant(name: name, room: room, light: light, waterAmount: waterAmount, wateringDays: wateringDays)
         plants.insert(newPlant, at: 0)
-        //  Notification: Schedule for new plant
         scheduleNotification(for: newPlant)
     }
 
@@ -81,7 +81,6 @@ class MyPlantsViewModel: ObservableObject {
     }
 
     func deletePlant(at offsets: IndexSet) {
-        //  Notification: Remove notifications for deleted plants
         let plantsToRemove = offsets.map { plants[$0] }
         for plant in plantsToRemove {
             removeNotification(for: plant)
@@ -90,7 +89,6 @@ class MyPlantsViewModel: ObservableObject {
     }
 
     func deletePlant(plant: Plant) {
-        // Notification: Remove notification for deleted plant
         removeNotification(for: plant)
         plants.removeAll { $0.id == plant.id }
     }
@@ -98,7 +96,6 @@ class MyPlantsViewModel: ObservableObject {
     func updatePlant(_ plant: Plant) {
         if let index = plants.firstIndex(where: { $0.id == plant.id }) {
             plants[index] = plant
-            //  Notification: Update/Reschedule notification for updated plant
             scheduleNotification(for: plant)
         }
     }
@@ -135,7 +132,7 @@ class MyPlantsViewModel: ObservableObject {
         content.body = "Your plant in the \(plant.room) needs about \(plant.waterAmount) of water. Don't forget to check the soil first! 💧"
         content.sound = UNNotificationSound.default
 
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: true)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         let request = UNNotificationRequest(identifier: plant.id.uuidString, content: content, trigger: trigger)
 
         UNUserNotificationCenter.current().add(request) { error in
@@ -156,8 +153,8 @@ class MyPlantsViewModel: ObservableObject {
 
         switch daysString {
         case "Every day":
-          
-            return 65.0
+            // تصحيح: يضمن أن التذكير يومي
+            return dayInSeconds
         case "Every 2 days":
             return dayInSeconds * 2
         case "Every 3 days":
@@ -179,6 +176,7 @@ class MyPlantsViewModel: ObservableObject {
 struct CustomRoundedTextField: View {
     @Binding var text: String
     var title: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack {
@@ -188,18 +186,25 @@ struct CustomRoundedTextField: View {
                 .padding(.leading, 16)
                 .frame(width: 120, alignment: .leading)
 
-            TextField("Pothos", text: $text)
-                .foregroundColor(.white)
-                .font(.body)
-                .textInputAutocapitalization(.words)
-                .padding(.trailing, 16)
+            VStack {
+                TextField("Pothos", text: $text)
+                    .focused($isFocused)
+                    .foregroundColor(.white)
+                    .tint(.green1)
+                    .font(.body)
+                    .textInputAutocapitalization(.words)
+                    .padding(.trailing, 16)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onTapGesture {
+                isFocused = true
+            }
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.box)
         .cornerRadius(12)
         .padding(.horizontal)
-        .foregroundColor(.white)
     }
 }
 
@@ -345,7 +350,7 @@ struct SetReminderView: View {
                     .padding(8)
 
             }
-            glassEffect(.clear)
+            .glassEffect(.clear)
 
         }
     }
@@ -367,7 +372,6 @@ struct EditPlantView: View {
     init(plant: Binding<Plant>) {
         self._plant = plant
         self._editedPlant = State(initialValue: plant.wrappedValue)
-
     }
 
     var body: some View {
@@ -574,7 +578,7 @@ struct WelcomeView: View {
         VStack(spacing: 24) {
             Spacer()
 
-            Image(systemName: "leaf.circle.fill")
+            Image(systemName: "plant")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 160, height: 160)
@@ -692,7 +696,7 @@ struct MyPlantsView: View {
     var allDoneView: some View {
         VStack {
             Spacer()
-            Image(systemName: "checkmark.seal.fill")
+            Image(systemName: "plant")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 160, height: 160)
@@ -717,7 +721,7 @@ struct MyPlantsView: View {
     var emptyStateView: some View {
         VStack {
             Spacer()
-            Image(systemName: "square.stack.3d.down.right.fill")
+            Image(systemName: "plant")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 80, height: 80)
@@ -759,7 +763,7 @@ struct ContentView: View {
             }
             .environmentObject(viewModel)
             .onAppear {
-                // 🚨 Notification: Request permission on launch
+                // طلب الإذن للإشعارات
                 viewModel.requestNotificationPermission()
             }
 
